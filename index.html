@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SOXL 루프봇" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <title>SOXL 루프투자법 모바일</title>
+</head>
+<body>
+
+<header>
+  <h1>📱 SOXL 루프투자법</h1>
+  <span class="badge-seed" id="headerSeedBadge">시드 $10,000</span>
+</header>
+
+<main>
+  <!-- 상단 핵심 자산 & 수익 현황 요약 대시보드 -->
+  <div class="dashboard-grid">
+    <div class="dash-card">
+      <span class="dash-label">총 투자금액 (보유 원금)</span>
+      <strong class="dash-value" id="dashTotalInvested">$879.66</strong>
+      <span class="dash-sub" id="dashCashRemain">잔여 현금: $8,120.34</span>
+    </div>
+    <div class="dash-card">
+      <span class="dash-label">총 누적 수익금액</span>
+      <strong class="dash-value profit-plus" id="dashTotalProfit">+$0.00</strong>
+      <span class="dash-sub" id="dashReturnPct">시드 대비 수익률: 0.00%</span>
+    </div>
+  </div>
+
+  <!-- TAB 1: 오늘의 주문 계산기 -->
+  <section id="tab-calc" class="tab-view active">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">① 오늘 장전 물때 & 종가 입력</h2>
+        <span class="card-sub" id="todayDateLabel"></span>
+      </div>
+
+      <div class="tide-toggle">
+        <button type="button" class="tide-btn" id="btnMilmul" onclick="setTide('밀물')">🌊 밀물 (상승추세)</button>
+        <button type="button" class="tide-btn active-seol" id="btnSeolmul" onclick="setTide('썰물')">🏖️ 썰물 (하락방어)</button>
+      </div>
+
+      <div class="input-row">
+        <label for="prevCloseInput">전일 정규장 종가</label>
+        <div class="price-input-wrap">
+          <span>$</span>
+          <input type="number" id="prevCloseInput" step="0.01" inputmode="decimal" value="48.87" oninput="recalcOrders()" />
+        </div>
+      </div>
+
+      <div class="budget-pill">
+        <span id="activeBudgetLabel">썰물 1회 확대 매수금 (배 자산 10%)</span>
+        <strong id="activeBudgetValue">$900.00</strong>
+      </div>
+    </div>
+
+    <!-- LOC 매수 주문표 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">② LOC 매수 주문표 (증권사 입력용)</h2>
+        <span class="card-sub">터치 시 즉시 장부 등록</span>
+      </div>
+      <table class="order-tbl">
+        <thead>
+          <tr>
+            <th>단계 / 조건</th>
+            <th>LOC 지정가</th>
+            <th>주문 수량</th>
+            <th>체결 기록</th>
+          </tr>
+        </thead>
+        <tbody id="buyOrderBody">
+          <!-- Dynamic Rows -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 보유 묶음 LOC 매도 주문표 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">③ 보유 묶음 LOC 매도 (+2.5%)</h2>
+        <span class="card-sub">독립 묶음별 예약</span>
+      </div>
+      <table class="order-tbl">
+        <thead>
+          <tr>
+            <th>묶음 / 단가</th>
+            <th>LOC 매도가</th>
+            <th>수량</th>
+            <th>처리</th>
+          </tr>
+        </thead>
+        <tbody id="sellOrderBody">
+          <!-- Dynamic Rows -->
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 2: 보유 묶음(Lot) 관리 장부 -->
+  <section id="tab-lots" class="tab-view">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">🗂️ 활성 보유 묶음 (독립 회전)</h2>
+          <span class="card-sub" id="statActiveLots">총 18주 · 1개 묶음 운용중</span>
+        </div>
+        <button type="button" class="btn-exec" onclick="toggleAddForm()">+ 직접 추가</button>
+      </div>
+
+      <!-- 수동 묶음 추가 폼 -->
+      <div id="addLotForm" class="manual-form">
+        <div class="form-group">
+          <label>체결 단가 ($)</label>
+          <input type="number" id="manualPrice" class="form-control" step="0.01" inputmode="decimal" placeholder="예: 47.60" />
+        </div>
+        <div class="form-group">
+          <label>체결 수량 (주)</label>
+          <input type="number" id="manualQty" class="form-control" step="1" inputmode="numeric" placeholder="예: 18" />
+        </div>
+        <button type="button" class="btn-primary" onclick="addManualLot()">묶음 장부에 등록하기</button>
+      </div>
+
+      <div id="activeLotsList">
+        <!-- Dynamic Lot Cards -->
+      </div>
+    </div>
+
+    <!-- 익절 완료 히스토리 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">✅ 익절 완료 내역</h2>
+        <span class="card-sub" id="soldCountLabel">0건 완료</span>
+      </div>
+      <div id="soldLotsList">
+        <p class="empty-msg">아직 익절 완료된 묶음이 없습니다.</p>
+      </div>
+    </div>
+
+    <!-- 별도 관리 서랍 -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">🔒 별도 관리 서랍 (루프 평단 분리)</h2>
+      </div>
+      <p class="helper-text">
+        증권사 앱 통합 평단가와 무관하게 루프 회전에서 제외된 별도 보유 물량입니다.
+      </p>
+      <div class="drawer-box">
+        <div class="drawer-row">
+          <div>
+            <strong>기존 보유 SOXL (루프 이전)</strong><br/>
+            <span class="sub-small">평단 $55.68 ($556.80) · 목표 +2.5% ($57.07)</span>
+          </div>
+          <span class="qty-badge">10주</span>
+        </div>
+        <div class="drawer-row">
+          <div>
+            <strong>등대 자산 TQQQ (시드 10%)</strong><br/>
+            <span class="sub-small">장기 홀딩 방어 자산 ($1,000.00 배정)</span>
+          </div>
+          <span class="qty-badge">10% 유지</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 전략 설정 & 데이터 백업 -->
+  <section id="tab-settings" class="tab-view">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">⚙️ 루프투자법 파라미터 설정</h2>
+      </div>
+      <div class="form-group">
+        <label>총 운용 시드머니 ($)</label>
+        <input type="number" id="setSeed" class="form-control" step="100" value="10000" />
+      </div>
+      <div class="form-group">
+        <label>목표 익절 수익률 (%)</label>
+        <input type="number" id="setTargetPct" class="form-control" step="0.1" value="2.5" />
+      </div>
+      <div class="form-group">
+        <label>밀물 1회 기본 매수금 ($)</label>
+        <input type="number" id="setMilBudget" class="form-control" step="10" value="450" />
+      </div>
+      <div class="form-group">
+        <label>썰물 1회 확대 매수금 ($)</label>
+        <input type="number" id="setSeolBudget" class="form-control" step="10" value="900" />
+      </div>
+      <button type="button" class="btn-primary" onclick="saveSettings()">설정 저장 및 계산기 반영</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">💾 데이터 백업 및 복원</h2>
+      </div>
+      <p class="helper-text">
+        모든 데이터는 현재 아이폰 Safari/브라우저 내부(LocalStorage)에 자동 저장됩니다.
+      </p>
+      <div class="btn-grid-2">
+        <button type="button" class="btn-exec btn-block" onclick="exportBackup()">데이터 복사(백업)</button>
+        <button type="button" class="btn-secondary btn-block" onclick="importBackup()">데이터 붙여넣기(복원)</button>
+      </div>
+      <button type="button" class="btn-sell-done btn-block" style="margin-top:8px;" onclick="resetAllData()">초기 상태로 리셋</button>
+    </div>
+  </section>
+</main>
+
+<!-- Bottom Tab Bar -->
+<nav class="bottom-nav">
+  <button type="button" class="nav-item active" id="nav-calc" onclick="switchTab('calc')">
+    <span class="nav-icon">🧮</span>
+    <span>오늘의 주문</span>
+  </button>
+  <button type="button" class="nav-item" id="nav-lots" onclick="switchTab('lots')">
+    <span class="nav-icon">🗂️</span>
+    <span>보유 묶음(Lot)</span>
+  </button>
+  <button type="button" class="nav-item" id="nav-settings" onclick="switchTab('settings')">
+    <span class="nav-icon">⚙️</span>
+    <span>설정/백업</span>
+  </button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
