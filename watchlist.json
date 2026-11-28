@@ -1,0 +1,6 @@
+{"tickers":[
+{"t":"AAPL","n":"Apple"},{"t":"MSFT","n":"Microsoft"},{"t":"NVDA","n":"NVIDIA"},
+{"t":"GOOGL","n":"Alphabet"},{"t":"AMZN","n":"Amazon"},{"t":"META","n":"Meta"},
+{"t":"TSLA","n":"Tesla"},{"t":"AVGO","n":"Broadcom"},{"t":"AMD","n":"AMD"},
+{"t":"SPY","n":"S&P 500 ETF"},{"t":"QQQ","n":"Nasdaq 100 ETF"},{"t":"SOXL","n":"반도체 3x"}
+]}

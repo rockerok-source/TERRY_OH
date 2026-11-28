@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Oscillator">
+<meta name="theme-color" content="#0e1620">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Signal Oscillator</title>
+<style>
+:root{--bg:#0e1620;--panel:#16212e;--line:#243445;--tx:#e8eef5;--mu:#8da0b3;--buy:#3ddc97;--sell:#ff6b6b;--mid:#c9a227}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF Pro Text","Apple SD Gothic Neo",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+.num{font-variant-numeric:tabular-nums}
+header{padding:18px 16px 8px}
+h1{margin:0;font-size:22px;letter-spacing:-.02em}
+.sub{color:var(--mu);font-size:12px;margin-top:2px}
+.sub b{color:var(--mid);font-weight:600}
+.gauge{margin:10px 16px;padding:14px;background:var(--panel);border-radius:14px}
+.gauge .t{display:flex;justify-content:space-between;align-items:baseline}
+.gauge .big{font-size:34px;font-weight:700}
+.bar{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--sell),#3a4a5c 50%,var(--buy));margin:12px 0 4px}
+.bar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:#fff;transform:translateX(-2px)}
+.scale{display:flex;justify-content:space-between;color:var(--mu);font-size:11px}
+.row{display:grid;grid-template-columns:1fr auto 64px;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:active{background:var(--panel)}
+.tk{font-weight:700}.nm{color:var(--mu);font-size:12px}
+.pr{text-align:right}.ch{font-size:12px}
+.up{color:var(--buy)}.dn{color:var(--sell)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.b2{background:var(--buy);color:#06281a}.b1{background:#1d4a3a;color:var(--buy)}.n{background:#2b3a4b;color:var(--mu)}.s1{background:#4d2326;color:var(--sell)}.s2{background:var(--sell);color:#2c0a0c}
+.sc{text-align:right}.sc .v{font-weight:700;font-size:17px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(14,22,32,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;color:var(--mu);font:600 14px inherit;padding:10px}
+nav button.on{color:var(--tx)}
+.m{padding:12px 16px;border-bottom:1px solid var(--line)}
+.m .h{display:flex;justify-content:space-between}.m .n2{color:var(--mu);font-size:12px;margin-top:2px}
+.mini{height:6px;border-radius:3px;background:#243445;margin-top:8px;position:relative}
+.mini i{position:absolute;top:0;height:6px;border-radius:3px}
+dialog{width:100%;max-width:520px;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;background:var(--panel);color:var(--tx);padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.cell{background:var(--bg);border-radius:10px;padding:8px 10px}.cell small{color:var(--mu);display:block;font-size:11px}
+.warn{margin:8px 16px;padding:10px 12px;border-radius:10px;background:#3a2f12;color:#f0cf6a;font-size:13px}
+.empty{padding:40px 24px;color:var(--mu);text-align:center}
+.foot{padding:16px;color:var(--mu);font-size:11px}
+</style>
+</head>
+<body>
+<header><h1>Signal Oscillator</h1><div class="sub" id="meta">불러오는 중…</div></header>
+<div id="warn"></div>
+<main id="main"></main>
+<nav><button id="t1" class="on">종목</button><button id="t2">매크로</button><button id="t3" onclick="load(true)">새로고침</button></nav>
+<dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s);
+let D=null,tab=1;
+const sig=s=>s>=60?['강력 매수','b2']:s>=25?['매수','b1']:s>-25?['중립','n']:s>-60?['매도','s1']:['강력 매도','s2'];
+const f=(x,d=2)=>x==null?'–':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=x=>x==null?'–':(x>0?'+':'')+f(x);
+const cls=x=>x>0?'up':x<0?'dn':'';
+function spark(a,w=64,h=26){a=a.filter(x=>x!=null);if(a.length<2)return'';const mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1;
+ const p=a.map((v,i)=>(i/(a.length-1)*w).toFixed(1)+','+(h-2-(v-mn)/r*(h-4)).toFixed(1)).join(' ');
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${p}" fill="none" stroke="${a.at(-1)>=a[0]?'var(--buy)':'var(--sell)'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`}
+const pos=s=>((Math.max(-100,Math.min(100,s))+100)/2).toFixed(1);
+function render(){
+  if(!D||!D.stocks||!D.stocks.length){$('#main').innerHTML='<div class="empty">데이터가 아직 없습니다.<br>GitHub → Actions → update-data → Run workflow 를 한 번 실행하세요.</div>';return}
+  const age=(Date.now()-new Date(D.updated))/60000;
+  $('#meta').innerHTML='갱신 '+new Date(D.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · 시세 지연 가능 · <b>'+(age<1?'방금':Math.round(age)+'분 전')+'</b>';
+  $('#warn').innerHTML=(age>60*80?'<div class="warn">데이터가 80시간 넘게 갱신되지 않았습니다. Actions 실행 상태를 확인하세요.</div>':'')+(D.errors&&D.errors.length?'<div class="warn">수집 실패: '+D.errors.join(', ')+'</div>':'');
+  if(tab===1){
+    const ms=D.macro.score,[ml,mc]=sig(ms??0);
+    const rows=[...D.stocks].sort((a,b)=>b.score-a.score).map(s=>{const [l,c]=sig(s.score);
+      return `<div class="row" onclick="detail('${s.t}')"><div><div class="tk">${s.t}</div><div class="nm">${s.n||''}</div></div>
+      <div class="pr num"><div>${f(s.price)}</div><div class="ch ${cls(s.chg)}">${sgn(s.chg)}%</div></div>
+      <div class="sc"><div class="v num">${f(s.score,0)}</div><span class="chip ${c}">${l}</span></div></div>`}).join('');
+    $('#main').innerHTML=`<div class="gauge"><div class="t"><div><div class="sub">시장 환경 점수</div><div class="big num">${ms==null?'–':sgn(ms).replace('.00','')}</div></div><span class="chip ${mc}">${ml}</span></div>
+      <div class="bar"><i style="left:${pos(ms??0)}%"></i></div><div class="scale"><span>−100 매도</span><span>0</span><span>매수 +100</span></div></div>${rows}
+      <div class="foot">종합점수 = 기술지표 ${D.weights.tech*100}% + 매크로 ${D.weights.macro*100}%. 정보 제공용이며 투자 권유가 아닙니다.</div>`;
+  }else{
+    $('#main').innerHTML=D.macro.items.map(m=>{const s=m.score,c=s>=0?'var(--buy)':'var(--sell)';
+      return `<div class="m"><div class="h"><b>${m.label}</b><span class="num">${f(m.value)}${m.unit}</span></div>
+      <div class="n2">${m.note} · 변화 <span class="${cls(m.chg)} num">${sgn(m.chg)}</span></div>
+      <div class="mini"><i style="left:${s>=0?50:50+s/2}%;width:${Math.abs(s)/2}%;background:${c}"></i></div>
+      <div class="n2 num">점수 ${sgn(s)}</div></div>`}).join('')||'<div class="empty">매크로 데이터 없음</div>';
+  }
+}
+function detail(t){
+  const s=D.stocks.find(x=>x.t===t),i=s.ind,[l,c]=sig(s.score);
+  const names={trend:'추세(SMA)',macd:'MACD',rsi:'RSI',stoch:'스토캐스틱',bb:'볼린저 %B'};
+  const cell=(k,v)=>`<div class="cell"><small>${k}</small><span class="num">${v}</span></div>`;
+  $('#dlg').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:20px">${s.t}</b> <span class="nm">${s.n||''}</span></div><span class="chip ${c}">${l} ${f(s.score,0)}</span></div>
+  <div style="margin:10px 0">${spark(s.spark,320,60)}</div>
+  <div class="grid">${cell('종가 ('+s.asof+')',f(s.price))}${cell('기술 점수',sgn(s.tech))}${cell('RSI(14)',f(i.rsi,1))}${cell('스토캐스틱 %K',f(i.stoch,1))}
+  ${cell('MACD 히스토그램',f(i.macdh,3))}${cell('볼린저 %B',f(i.pb))}${cell('SMA50',f(i.sma50))}${cell('SMA200',f(i.sma200))}${cell('52주 고가',f(i.hi52))}${cell('52주 저가',f(i.lo52))}</div>
+  <div class="grid">${Object.entries(s.comp).map(([k,v])=>cell(names[k]+' 점수',sgn(v))).join('')}</div>
+  <div class="foot">+는 매수 우위, −는 매도 우위입니다.</div><form method="dialog"><button style="width:100%;padding:12px;border:0;border-radius:10px;background:var(--line);color:var(--tx);font-size:15px">닫기</button></form>`;
+  $('#dlg').showModal();
+}
+async function load(force){
+  try{
+    const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status);
+    D=await r.json();try{localStorage.setItem('osc',JSON.stringify(D))}catch(e){}
+  }catch(e){
+    try{D=JSON.parse(localStorage.getItem('osc'));if(D)$('#warn').innerHTML='<div class="warn">오프라인: 저장된 마지막 데이터를 표시합니다.</div>'}catch(_){}
+  }
+  render();
+}
+$('#t1').onclick=()=>{tab=1;$('#t1').className='on';$('#t2').className='';render()};
+$('#t2').onclick=()=>{tab=2;$('#t2').className='on';$('#t1').className='';render()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+setInterval(load,300000);
+load();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
